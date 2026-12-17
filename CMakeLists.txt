@@ -6,11 +6,16 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+find_package(Qt5 REQUIRED COMPONENTS Widgets)
+find_package(Eigen3 REQUIRED)
+
 add_executable(FireSim
     src/main.cpp
     src/grid.cpp
     src/simulation.cpp
-
+    src/gridwidget.cpp
 )
 
 target_include_directories(FireSim PRIVATE include)
+
+target_link_libraries(FireSim PRIVATE Qt5::Widgets Eigen3::Eigen)
