@@ -2,6 +2,7 @@
 
 #include <QWidget>
 #include "grid.hpp"
+#include <QMouseEvent>
 
 class GridWidget : public QWidget { //GridWidget inherits from Qt's QWidget class
 private:
@@ -12,4 +13,5 @@ public:
 
 protected:
     void paintEvent(QPaintEvent* event) override;
+    void mousePressEvent(QMouseEvent* event) override;
 };

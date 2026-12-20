@@ -49,6 +49,10 @@ void Grid::print() const {
                 case CellState::Water:
                     std::cout << "W ";
                     break;
+
+                case CellState::Firebreak:
+                    std::cout << "B ";
+                    break;
             }
         }
 

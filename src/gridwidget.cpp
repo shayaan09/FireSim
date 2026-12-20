@@ -1,5 +1,7 @@
 #include "gridwidget.hpp"
 #include <QPainter>
+#include <cmath>
+
 
 GridWidget::GridWidget(Grid& grid) : grid(grid) {
 }
@@ -16,7 +18,7 @@ void GridWidget::paintEvent(QPaintEvent* event) {
 
             switch(grid.at(row, col).state) {
                 case CellState::Vegetation: {
-                    int moisture = grid.at(row, col).moisture;
+                    int moisture = std::round(grid.at(row, col).moisture * 100); //convert to decimal
 
                     //Assign different colors based on vegetation type
                     switch (grid.at(row, col).vegetation) {
@@ -47,6 +49,10 @@ void GridWidget::paintEvent(QPaintEvent* event) {
                 case CellState::Water:
                     color = Qt::blue;
                     break;
+
+                case CellState::Firebreak:
+                    color = QColor(160, 140, 110);
+                    break;
             }
 
             painter.fillRect( //draws a filled rectangle at the specified coords
@@ -58,4 +64,41 @@ void GridWidget::paintEvent(QPaintEvent* event) {
             );
         }
     }
+}
+
+void GridWidget::mousePressEvent(QMouseEvent* event) {
+
+    int cellSize = 20;
+
+    //Convert mouse coordinates into grid coordinates
+    int row = event->y() / cellSize;
+    int col = event->x() / cellSize;
+
+    //Check whether the clicked cell is inside the grid
+    if (event->x() < 0 || event->y() < 0 ||
+        row >= grid.getHeight() || col >= grid.getWidth()) {
+        return;
+    }
+
+    Cell& cell = grid.at(row, col);
+
+    //Left click -> ignite vegetation
+    if (event->button() == Qt::LeftButton) {
+
+        if (cell.state == CellState::Vegetation && cell.fuel > 0) {
+            cell.state = CellState::Burning;
+        }
+    }
+
+    //Right click -> create a firebreak
+    else if (event->button() == Qt::RightButton) {
+
+        if (cell.state == CellState::Vegetation) {
+            cell.state = CellState::Firebreak;
+            cell.fuel = 0;
+        }
+    }
+
+    //Request a redraw of the grid
+    update();
 }

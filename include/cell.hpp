@@ -4,13 +4,14 @@ enum class CellState { //Cellstate treated as its own datatype. It creates a bra
     Vegetation,
     Burning,
     Burned,
-    Water
+    Water,
+    Firebreak //placed by user
 };
 
 enum class VegetationType {
-    Grass,
-    Shrub,
-    Forest
+    Grass, //flammability: 1.2x. determines how easily it catches fire.
+    Shrub, //flammability: 1x
+    Forest //flammability: 0.8x
 };
 
 struct Cell {
@@ -18,9 +19,10 @@ struct Cell {
     VegetationType vegetation = VegetationType::Shrub;
 
     int fuel = 3;
-    int moisture = 0; //Moisture level from 0 to 100
+    double moisture = 0.0; //Moisture level from 0.0 to 1.0 (0-100%)
+    double elevation = 0.0; //Elevation in meters
 
-     void setVegetationType(VegetationType type) {
+    void setVegetationType(VegetationType type) {
         vegetation = type;
 
         //Different vegetation types have different fuel capacities
@@ -38,4 +40,5 @@ struct Cell {
                 break;
         }
     }
+
 };

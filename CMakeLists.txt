@@ -14,6 +14,8 @@ add_executable(FireSim
     src/grid.cpp
     src/simulation.cpp
     src/gridwidget.cpp
+    src/terrain.cpp
+    src/montecarlo.cpp
 )
 
 target_include_directories(FireSim PRIVATE include)
