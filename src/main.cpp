@@ -6,18 +6,19 @@
 #include <QSlider>
 #include <QLabel>
 #include <QString>
-#include <cstdlib>
+#include <iostream>
+#include <vector>
+#include <chrono>
 
 #include "grid.hpp"
 #include "gridwidget.hpp"
 #include "simulation.hpp"
 #include "terrain.hpp"
 #include "montecarlo.hpp"
-#include <iostream>
+#include <QSpinBox>
 
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
-
 
     Grid grid(30, 30);
     Simulation simulation;
@@ -76,6 +77,41 @@ int main(int argc, char* argv[]) {
     windStrengthSlider.setRange(0, 100);
     windStrengthSlider.setValue(50);
 
+    //Create controls for Monte Carlo simulation settings
+    QLabel trialsLabel("Trials:");
+    QSpinBox trialsInput;
+    trialsInput.setRange(1, 10000);
+    trialsInput.setValue(1000);
+    trialsInput.setSingleStep(100);
+
+    QLabel stepsLabel("Max Steps:");
+    QSpinBox stepsInput;
+    stepsInput.setRange(1, 1000);
+    stepsInput.setValue(100);
+
+    QLabel threadsLabel("Threads:");
+    QSpinBox threadsInput;
+    threadsInput.setRange(1, 16);
+    threadsInput.setValue(4);
+
+    //Create the heatmap legend
+    QLabel heatmapLegend(
+        "Burn Probability: 0% (Blue) | 50% (Green) | 100% (Red)"
+    );
+
+    QLabel heatmapScale;
+    heatmapScale.setFixedHeight(15);
+
+    heatmapScale.setStyleSheet(
+        "background: qlineargradient("
+        "x1:0, y1:0, x2:1, y2:0,"
+        "stop:0 #0000FF,"
+        "stop:0.25 #00FFFF,"
+        "stop:0.5 #00FF00,"
+        "stop:0.75 #FFFF00,"
+        "stop:1 #FF0000);"
+    );
+
     //QVBoxLayout arranges widgets vertically
     QVBoxLayout mainLayout(&window);
 
@@ -104,7 +140,24 @@ int main(int argc, char* argv[]) {
     mainLayout.addWidget(&windStrengthSlider);
 
     mainLayout.addLayout(&buttonLayout);
+
+    //Arrange the Monte Carlo settings horizontally
+    QHBoxLayout monteCarloLayout;
+
+    monteCarloLayout.addWidget(&trialsLabel);
+    monteCarloLayout.addWidget(&trialsInput);
+
+    monteCarloLayout.addWidget(&stepsLabel);
+    monteCarloLayout.addWidget(&stepsInput);
+
+    monteCarloLayout.addWidget(&threadsLabel);
+    monteCarloLayout.addWidget(&threadsInput);
+
+    mainLayout.addLayout(&monteCarloLayout);
     mainLayout.addWidget(&monteCarloButton);
+
+    mainLayout.addWidget(&heatmapLegend);
+    mainLayout.addWidget(&heatmapScale);
 
     QTimer timer;
     timer.setInterval(250);
@@ -114,21 +167,55 @@ int main(int argc, char* argv[]) {
 
         timer.stop();
 
-        int trials = 20;
-        int maxSteps = 100;
+        int trials = trialsInput.value();
+        int maxSteps = stepsInput.value();
+        int threadCount = threadsInput.value();
 
-        std::vector<std::vector<double>> probabilities =
+        //Measure sequential execution time
+        auto sequentialStart = std::chrono::steady_clock::now();
+
+        std::vector<std::vector<double>> sequential =
             runMonteCarlo(grid, simulation, trials, maxSteps);
 
-        std::cout << "Monte Carlo completed!\n";
+        auto sequentialEnd = std::chrono::steady_clock::now();
 
-        std::cout << "Center cell burn probability: "
-                << probabilities[15][15] * 100 << "%\n";
+        //Measure parallel execution time
+        auto parallelStart = std::chrono::steady_clock::now();
 
-        std::cout << "Corner cell burn probability: "
-                << probabilities[0][0] * 100 << "%\n";
+        std::vector<std::vector<double>> parallel =
+            runMonteCarloParallel(
+                grid, simulation, trials, maxSteps, threadCount
+            );
+
+        auto parallelEnd = std::chrono::steady_clock::now();
+
+        //Calculate execution times in milliseconds
+        double sequentialTime = std::chrono::duration<double, std::milli>(
+            sequentialEnd - sequentialStart
+        ).count();
+
+        double parallelTime = std::chrono::duration<double, std::milli>(
+            parallelEnd - parallelStart
+        ).count();
+
+        //Calculate how much faster the parallel implementation is
+        double speedup = sequentialTime / parallelTime;
+
+        //Check whether both implementations produce identical results
+        if (sequential == parallel) {
+            std::cout << "Results match!\n";
+        } else {
+            std::cout << "Results do not match!\n";
+        }
+
+        std::cout << "Sequential time: " << sequentialTime << " ms\n";
+        std::cout << "Parallel time: " << parallelTime << " ms\n";
+        std::cout << "Speedup: " << speedup << "x\n";
+
+        //Display the burn probability heatmap
+        gridWidget.setProbabilityHeatmap(parallel);
     });
-    
+
     //Qtimer -> interval passes (250ms by default) -> simulation.step(grid) -> gridWidget.update() -> repaint the window
     QObject::connect(&timer, &QTimer::timeout, [&]() { //connect registers a listener. &timer = sender, &QTimer::timeout = signal, [&]() = what executes when signal is caught
         simulation.step(grid);
@@ -137,6 +224,7 @@ int main(int argc, char* argv[]) {
 
     //Start button clicked -> start the timer -> fire starts spreading
     QObject::connect(&startButton, &QPushButton::clicked, [&]() {
+        gridWidget.clearProbabilityHeatmap();
         timer.start();
     });
 
@@ -153,9 +241,9 @@ int main(int argc, char* argv[]) {
         grid = initialGrid;
 
         //Reset the random seed to reproduce the same simulation
-        std::srand(42);
+        simulation.setSeed(42);
 
-        gridWidget.update();
+        gridWidget.clearProbabilityHeatmap();
     });
 
     //Speed slider changes -> calculate new timer interval -> update label
@@ -174,6 +262,8 @@ int main(int argc, char* argv[]) {
         probabilityLabel.setText(
             "Ignition Probability: " + QString::number(value) + "%"
         );
+
+        gridWidget.clearProbabilityHeatmap();
     });
 
     //Wind direction slider changes -> update wind vector -> update label
@@ -183,6 +273,8 @@ int main(int argc, char* argv[]) {
         windDirectionLabel.setText(
             "Wind Direction: " + QString::number(value) + " degrees"
         );
+
+        gridWidget.clearProbabilityHeatmap();
     });
 
     //Wind strength slider changes -> update wind strength -> update label
@@ -192,6 +284,8 @@ int main(int argc, char* argv[]) {
         windStrengthLabel.setText(
             "Wind Strength: " + QString::number(value) + "%"
         );
+
+        gridWidget.clearProbabilityHeatmap();
     });
 
     //Generate button clicked -> stop timer -> generate new landscape -> repaint
@@ -213,9 +307,9 @@ int main(int argc, char* argv[]) {
         initialGrid = grid;
 
         //Reset the random seed
-        std::srand(42);
+        simulation.setSeed(42);
 
-        gridWidget.update();
+        gridWidget.clearProbabilityHeatmap();
     });
 
     window.show();

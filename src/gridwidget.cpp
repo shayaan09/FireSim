@@ -9,6 +9,40 @@ GridWidget::GridWidget(Grid& grid) : grid(grid) {
 void GridWidget::paintEvent(QPaintEvent* event) {
     QPainter painter(this);
 
+    //Display the probability heatmap instead of the normal simulation
+    if (showingHeatmap) {
+
+        int cellWidth = width() / grid.getWidth();
+        int cellHeight = height() / grid.getHeight();
+
+        for (int row = 0; row < grid.getHeight(); row++) {
+            for (int col = 0; col < grid.getWidth(); col++) {
+
+                double probability = heatmap[row][col];
+
+                //Convert burn probability into a color
+                // Blue: 0% burn probability
+                // Cyan: 25%
+                // Green: 50%
+                // Yellow: 75%
+                // Red: 100%
+                int hue = 240 * (1.0 - probability);
+
+                QColor color = QColor::fromHsv(hue, 255, 255);
+
+                painter.fillRect(
+                    col * cellWidth,
+                    row * cellHeight,
+                    cellWidth,
+                    cellHeight,
+                    color
+                );
+            }
+        }
+
+        return;
+    }
+
     int cellSize = 20;
 
     for(int row = 0; row < grid.getHeight(); row++) {
@@ -100,5 +134,16 @@ void GridWidget::mousePressEvent(QMouseEvent* event) {
     }
 
     //Request a redraw of the grid
+    update();
+}
+
+void GridWidget::setProbabilityHeatmap(const std::vector<std::vector<double>>& probabilities) {
+    heatmap = probabilities;
+    showingHeatmap = true;
+    update();
+}
+
+void GridWidget::clearProbabilityHeatmap() {
+    showingHeatmap = false;
     update();
 }

@@ -8,6 +8,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(Qt5 REQUIRED COMPONENTS Widgets)
 find_package(Eigen3 REQUIRED)
+find_package(Boost REQUIRED COMPONENTS thread)
 
 add_executable(FireSim
     src/main.cpp
@@ -20,4 +21,4 @@ add_executable(FireSim
 
 target_include_directories(FireSim PRIVATE include)
 
-target_link_libraries(FireSim PRIVATE Qt5::Widgets Eigen3::Eigen)
+target_link_libraries(FireSim PRIVATE Qt5::Widgets Eigen3::Eigen Boost::thread)
