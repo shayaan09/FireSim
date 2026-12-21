@@ -1,0 +1,26 @@
+syntax = "proto3";
+
+package firesim;
+
+//Represents a single cell
+message CellData {
+    int32 state = 1; //= x is a FIELD value, not their assigned value, meaning state = 1 doesnt mean state's value is 1, it means it is identified by field number 1
+    int32 vegetation = 2;
+    int32 fuel = 3;
+    double moisture = 4;
+    double elevation = 5;
+}
+
+//Represents an entire simulation scenario
+message Scenario {
+    int32 width = 1;
+    int32 height = 2;
+
+    repeated CellData cells = 3; //essentially: vector<CellData> cells;
+
+    double ignition_probability = 4;
+    int32 wind_direction = 5;
+    double wind_strength = 6;
+
+    int32 landscape_seed = 7;
+}

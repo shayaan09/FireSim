@@ -16,6 +16,9 @@
 #include "terrain.hpp"
 #include "montecarlo.hpp"
 #include <QSpinBox>
+#include <QFileDialog>
+#include "serialization.hpp"
+#include <cmath>
 
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
@@ -47,6 +50,8 @@ int main(int argc, char* argv[]) {
     QPushButton resetButton("Reset");
     QPushButton generateButton("Generate Landscape");
     QPushButton monteCarloButton("Run Monte Carlo");
+    QPushButton saveButton("Save Scenario");
+    QPushButton loadButton("Load Scenario");
 
     //Create labels to display the current slider values
     QLabel speedLabel("Simulation Speed: 4 steps/sec");
@@ -95,9 +100,7 @@ int main(int argc, char* argv[]) {
     threadsInput.setValue(4);
 
     //Create the heatmap legend
-    QLabel heatmapLegend(
-        "Burn Probability: 0% (Blue) | 50% (Green) | 100% (Red)"
-    );
+    QLabel heatmapLegend("Burn Probability: 0% (Blue) | 50% (Green) | 100% (Red)");
 
     QLabel heatmapScale;
     heatmapScale.setFixedHeight(15);
@@ -158,6 +161,8 @@ int main(int argc, char* argv[]) {
 
     mainLayout.addWidget(&heatmapLegend);
     mainLayout.addWidget(&heatmapScale);
+    mainLayout.addWidget(&saveButton);
+    mainLayout.addWidget(&loadButton);
 
     QTimer timer;
     timer.setInterval(250);
@@ -214,6 +219,96 @@ int main(int argc, char* argv[]) {
 
         //Display the burn probability heatmap
         gridWidget.setProbabilityHeatmap(parallel);
+    });
+
+    //Save button clicked -> open file dialog -> save current scenario
+    QObject::connect(&saveButton, &QPushButton::clicked, [&]() {
+
+        timer.stop();
+
+        QString filename = QFileDialog::getSaveFileName(
+            &window,
+            "Save Scenario",
+            "scenario.firesim",
+            "FireSim Files (*.firesim)"
+        );
+
+        if (filename.isEmpty()) return;
+
+        bool success = saveScenario(
+            grid,
+            filename.toStdString(),
+            probabilitySlider.value() / 100.0,
+            windDirectionSlider.value(),
+            windStrengthSlider.value() / 100.0,
+            landscapeSeed
+        );
+
+        if (success) {
+            std::cout << "Scenario saved successfully!\n";
+        } else {
+            std::cout << "Failed to save scenario!\n";
+        }
+    });
+
+    //Load button clicked -> open file dialog -> restore saved scenario
+    QObject::connect(&loadButton, &QPushButton::clicked, [&]() {
+
+        timer.stop();
+
+        QString filename = QFileDialog::getOpenFileName(
+            &window,
+            "Load Scenario",
+            "",
+            "FireSim Files (*.firesim)"
+        );
+
+        if (filename.isEmpty()) {
+            return;
+        }
+
+        double ignitionProbability;
+        int windDirection;
+        double windStrength;
+
+        bool success = loadScenario(
+            grid,
+            filename.toStdString(),
+            ignitionProbability,
+            windDirection,
+            windStrength,
+            landscapeSeed
+        );
+
+        if (success) {
+
+            //Restore the simulation settings
+            simulation.setIgnitionProbability(ignitionProbability);
+            simulation.setWindDirection(windDirection);
+            simulation.setWindStrength(windStrength);
+            simulation.setSeed(42);
+
+            //Update the sliders to match the loaded settings
+            probabilitySlider.setValue(
+                std::round(ignitionProbability * 100)
+            );
+
+            windDirectionSlider.setValue(windDirection);
+
+            windStrengthSlider.setValue(
+                std::round(windStrength * 100)
+            );
+
+            //Make the loaded scenario the new reset point
+            initialGrid = grid;
+
+            gridWidget.clearProbabilityHeatmap();
+
+            std::cout << "Scenario loaded successfully!\n";
+
+        } else {
+            std::cout << "Failed to load scenario!\n";
+        }
     });
 
     //Qtimer -> interval passes (250ms by default) -> simulation.step(grid) -> gridWidget.update() -> repaint the window
